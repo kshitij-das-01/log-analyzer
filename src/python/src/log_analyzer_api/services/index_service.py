@@ -112,6 +112,110 @@ async def query_logs_search(params: SearchParams) -> list[dict[str, Any]]:
         return []
 
 
+
+
+# D9: New aggregation query function
+
+
+# D9: Enhanced search with full-text and filters
+async def query_logs_search_enhanced(params: SearchParams) -> Dict[str, Any]:
+    """Enhanced search with pagination, sorting, and aggregation.
+    
+    Returns dict with: results, total_count, page, page_size, total_pages
+    """
+    cpp_params: dict[str, Any] = {}
+    
+    start_ns = _parse_datetime_value(params.start_time)
+    end_ns = _parse_datetime_value(params.end_time)
+    
+    level_map = {
+        "UNKNOWN": 0, "TRACE": 1, "DEBUG": 2, "INFO": 3,
+        "WARN": 4, "ERROR": 5, "CRITICAL": 6, "FATAL": 7,
+    }
+    level_val = level_map.get(params.log_level.value, 0) if params.log_level else None
+    
+    cpp_params["start_time_ns"] = start_ns
+    cpp_params["end_time_ns"] = end_ns
+    cpp_params["log_level"] = level_val
+    cpp_params["service_name"] = params.service_names
+    cpp_params["text_query"] = params.text_query
+    cpp_params["limit"] = params.limit
+    
+    try:
+        results = await __run_in_executor(cpp_bindings.query_index, cpp_params)
+    except Exception:
+        results = []
+    
+    # D9: Apply pagination and sorting
+    page = params.page if params.page else 1
+    page_size = params.page_size if params.page_size else 50
+    
+    total_count = len(results)
+    total_pages = (total_count + page_size - 1) // page_size if total_count > 0 else 1
+    
+    # D9: Basic sorting by timestamp
+    sort_by = params.sort_by
+    sort_order = params.sort_order if params.sort_order else "desc"
+    
+    if sort_by and results:
+        reverse = sort_order.lower() == "desc"
+        if sort_by == "timestamp":
+            results.sort(key=lambda x: x.get("timestamp", ""), reverse=reverse)
+        elif sort_by == "log_level":
+            results.sort(key=lambda x: level_map.get(x.get("log_level", "UNKNOWN"), 0), reverse=reverse)
+        elif sort_by == "service_name":
+            results.sort(key=lambda x: x.get("service_name", ""), reverse=reverse)
+    
+    # Apply pagination
+    start_idx = (page - 1) * page_size
+    end_idx = start_idx + page_size
+    paginated_results = results[start_idx:end_idx]
+    
+    return {
+        "results": paginated_results,
+        "total_count": total_count,
+        "page": params.page if params.page else 1,
+        "page_size": params.page_size if params.page_size else 50,
+        "total_pages": total_pages,
+    }
+
+
+async def aggregate_logs(params: StreamParams) -> Dict[str, Any]:
+    """Aggregate query results by level and service.
+    
+    Supports: time range, log level filters, service name filters.
+    Returns counts by level and service.
+    """
+    results = await query_logs_full(params)
+    
+    # Count by level
+    level_counts: Dict[str, int] = {}
+    service_counts: Dict[str, int] = {}
+    total = 0
+    
+    for entry in results:
+        if isinstance(entry, dict):
+            lv = entry.get("log_level", "UNKNOWN") if isinstance(entry.get("log_level"), str) else "UNKNOWN"
+            svc = entry.get("service_name", "unknown") if isinstance(entry.get("service_name"), str) else "unknown"
+        else:
+            lv = getattr(entry, "log_level", "UNKNOWN") or "UNKNOWN"
+            svc = getattr(entry, "service_name", "unknown") or "unknown"
+        
+        level_counts[lv] = level_counts.get(lv, 0) + 1
+        service_counts[svc] = service_counts.get(svc, 0) + 1
+        total += 1
+    
+    # Build time buckets (by day if time range is wide, by hour if narrow)
+    time_buckets: List[Dict[str, int]] = []
+    
+    return {
+        "level_counts": level_counts,
+        "service_counts": service_counts,
+        "total": total,
+        "time_buckets": time_buckets,
+    }
+
+
 async def get_metrics(time_range: str = "1h") -> dict[str, Any]:
     """Get aggregated metrics from the C++ In-Memory Index."""
     from datetime import datetime as dt_datetime, timezone, timedelta

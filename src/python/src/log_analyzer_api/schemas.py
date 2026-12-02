@@ -35,6 +35,13 @@ class StreamParams(BaseModel):
     log_level: Optional[LogLevel] = Field(None, description="Filter by log level")
     service_name: Optional[str] = Field(None, description="Filter by service name")
     limit: int = Field(1000, ge=1, le=10000, description="Maximum results to return")
+    # D9: Pagination and sorting
+    page: int = Field(1, ge=1, description="Page number (1-indexed)")
+    page_size: int = Field(50, ge=1, le=1000, description="Number of results per page")
+    sort_by: Optional[str] = Field(None, description="Sort by: timestamp, log_level, service_name")
+    sort_order: str = Field("desc", pattern="^(asc|desc)$", description="Sort order: asc or desc")
+    log_levels: Optional[str] = Field(None, description="Comma-separated log levels to filter: DEBUG,INFO,WARN,ERROR,CRITICAL,FATAL,TRACE,UNKNOWN")
+    service_names: Optional[str] = Field(None, description="Comma-separated service names to filter")
     text_query: Optional[str] = Field(None, description="Full-text search query")
 
     model_config = {"arbitrary_types_allowed": True}
@@ -49,7 +56,49 @@ class MetricsParams(BaseModel):
     """Query parameters for /api/dashboard/metrics endpoint."""
     time_range: str = Field("1h", pattern=r"^\d+[hdw]$", description="Time range: e.g., '1h', '24h', '7d', '1w'")
 
+    
+
+# D9: Aggregation response model
+class AggregationLevelCounts(BaseModel):
+    """Count of logs by level."""
+    level: str
+    count: int
+
+class AggregationServiceCounts(BaseModel):
+    """Count of logs by service."""
+    service: str
+    count: int
+
+class AggregationTimeBucket(BaseModel):
+    """Time-bucketed count."""
+    bucket: str
+    count: int
+
+class AggregationResponse(BaseModel):
+    """Response model for /api/logs/aggregate endpoint."""
+    time_range: str
+    total_logs: int
+    levels: List[AggregationLevelCounts]
+    services: List[AggregationServiceCounts]
+    time_buckets: List[AggregationTimeBucket]
+
     model_config = {"arbitrary_types_allowed": True}
+
+
+# D9: Logs response wrapper with pagination
+class LogsResponse(BaseModel):
+    """Response wrapper for logs endpoints."""
+    logs: list[LogEntryResponse]
+    count: int
+    limit: int
+    page: int = 1
+    total_pages: int = 1
+
+    model_config = {"arbitrary_types_allowed": True}
+
+
+# D4: FastAPI endpoint response models
+model_config = {"arbitrary_types_allowed": True}
 
 
 class LogsResponse(BaseModel):
