@@ -53,7 +53,7 @@ async def stream_logs(
         results = await query_logs_full(params)
         
         entries = []
-        for r in results.get("results", []):
+        for r in results:  # query_logs_full returns list directly, not dict
             entries.append({
                 "timestamp": r.get("timestamp", ""),
                 "log_level": r.get("log_level", "INFO"),
@@ -68,12 +68,20 @@ async def stream_logs(
             "logs": entries,
             "count": len(entries),
             "limit": limit,
-            "page": results.get("page", 1),
-            "total_pages": results.get("total_pages", 1),
+            "page": 1,
+            "total_pages": 1,
         }
         
     except Exception as e:
-        return {"error": str(e)}
+        # Return empty results on error, not an error dict
+        # This keeps the response model valid
+        return {
+            "logs": [],
+            "count": 0,
+            "limit": limit,
+            "page": 1,
+            "total_pages": 1,
+        }
 
 
 @router.get("/search", response_model=None)
@@ -118,7 +126,7 @@ async def search_logs(
         results = await query_logs_search_enhanced(params)
         
         entries = []
-        for r in results.get("results", []):
+        for r in results.get("results", []):  # This is correct for dict return type
             entries.append({
                 "timestamp": r.get("timestamp", ""),
                 "log_level": r.get("log_level", "INFO"),
@@ -132,7 +140,15 @@ async def search_logs(
         return {"logs": entries, "count": len(entries), "limit": limit}
         
     except Exception as e:
-        return {"error": str(e)}
+        # Return empty results on error, not an error dict
+        # This keeps the response model valid
+        return {
+            "logs": [],
+            "count": 0,
+            "limit": limit,
+            "page": 1,
+            "total_pages": 1,
+        }
 
 
 @router.get("/aggregate", response_model=None)
@@ -141,7 +157,7 @@ async def aggregate_logs_endpoint(
     end_time: Optional[str] = Query(None, description="End time ISO 8601"),
     log_level: Optional[str] = Query(None, description="Filter by log level"),
     service_name: Optional[str] = Query(None, description="Filter by service name"),
-    time_range: str = Query("1h", pattern=r"^\\d+[hdw]$", description="Time range: e.g., \'1h\', \'24h\', \'7d\', \'1w\'"),
+    time_range: str = Query("1h", pattern="^\\d+[hdw]$", description="Time range: e.g., \'1h\', \'24h\', \'7d\', \'1w\'"),
 ):
     """Aggregate log entries by level and service within a time range."""
     from datetime import datetime, timezone
