@@ -18,6 +18,22 @@ set(SOURCE_FILES
 
 add_library(log_analyzer_core ${SOURCE_FILES})
 
+# pybind11 bindings module for Python integration
+find_package(pybind11 REQUIRED)
+
+add_library(log_analyzer_bindings SHARED
+    src/bindings/bindings.cpp
+)
+set_target_properties(log_analyzer_bindings PROPERTIES
+    PYBIND11_MODULE log_analyzer_bindings
+    CXX_STANDARD 17
+)
+target_link_libraries(log_analyzer_bindings PRIVATE log_analyzer_core pybind11::pybind11)
+
+# Python library linking - needed for pybind11 C API symbols
+find_package(PythonLibs REQUIRED)
+target_link_libraries(log_analyzer_bindings PRIVATE ${PYTHON_LIBRARIES})
+
 # GoogleTest — fetch and build
 include(FetchContent)
 FetchContent_Declare(
@@ -33,7 +49,6 @@ add_executable(log_analyzer_tests
     tests/test_LogEntry.cpp
     tests/test_InMemoryIndex.cpp
 )
-
 target_link_libraries(log_analyzer_tests PRIVATE log_analyzer_core GTest::gtest_main)
 
 # Enable testing
