@@ -6,9 +6,6 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Include directories
-include_directories(${CMAKE_SOURCE_DIR}/include)
-
 # Source files
 set(SOURCE_FILES
     src/LogLevel.cpp
@@ -17,6 +14,14 @@ set(SOURCE_FILES
 )
 
 add_library(log_analyzer_core ${SOURCE_FILES})
+
+# librdkafka — use system-installed library (Homebrew on macOS)
+set(LIBRDKAFKA_INCLUDE_DIR /opt/homebrew/Cellar/librdkafka/2.16.0_1/include)
+
+# Correct include path: headers are at src/cpp/include/log_analyzer/
+include_directories(/Users/kshitij_das_01/00_Main/02_Workspace/01_Programming/CPP_Projects/log-analyzer/src/cpp/include)
+
+include_directories(${LIBRDKAFKA_INCLUDE_DIR})
 
 # pybind11 bindings module for Python integration
 find_package(pybind11 REQUIRED)
