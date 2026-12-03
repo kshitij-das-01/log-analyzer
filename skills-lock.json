@@ -1,0 +1,40 @@
+{
+  "skills": {
+    "cpp-best-practices": {
+      "commit": "a3dcd9477d17ba1bbfc6648db8d716c43bbcb911",
+      "computedHash": "8716e85657193dfdaf6ef3634649a19fcb8e2e82592cf16f6138dd43dd00ee3e",
+      "skillPath": ".claude/skills/cpp-best-practices/SKILL.md",
+      "source": "2SSK/dot-files",
+      "sourceType": "github"
+    },
+    "cpp-coding-standards": {
+      "commit": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+      "computedHash": "324ceea2c562f3eff848d258ba84318caf1e353ccce862e85ab4275486e72f1e",
+      "skillPath": "skills/cpp-coding-standards/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "kafka-development": {
+      "commit": "7682ca77710e0971eab4e0ae5dddfa281aea0ba5",
+      "computedHash": "07c03ea6b9415c567c0a88c802a6a0187495d6fa8abf63c9a68a8e9ad9ad19bb",
+      "skillPath": "kafka-development/SKILL.md",
+      "source": "Mindrally/skills",
+      "sourceType": "github"
+    },
+    "memory-safety-patterns": {
+      "commit": "e66c24f24d475dff3d34cc3042038b4003ced44e",
+      "computedHash": "e31d1e61407333138c87c05313abec6e8cda374f970d82b8d283156bced7ec55",
+      "skillPath": "plugins/systems-programming/skills/memory-safety-patterns/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    },
+    "vercel-react-best-practices": {
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "computedHash": "7991ed4fbecdac23f47c1a40c243e00a212a9e7f3604db93959b3ae11dffe299",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

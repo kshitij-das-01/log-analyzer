@@ -92,6 +92,18 @@ cmake-build-*/
 # Code intelligence cache
 codedb.snapshot
 
+# Skill cache (auto-installed by npx skills)
+.agents/
+skills-lock.json
+
+# Log export / import
+logs_export.json
+logs/
+
+# Python cache / backup files
+src/python/src/log_analyzer_api/api/routes/logs.py.bak
+src/python/src/log_analyzer_api/schemas.py.bak
+
 # Kubernetes / Docker
 *.env
 docker-compose.override.yml

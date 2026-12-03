@@ -159,9 +159,17 @@ In addition to PRD Section 18:
 - [ ] No complexity bypasses (`#pragma`, `eslint-disable`, `@ts-ignore`, `# noqa`, etc.)
 - [ ] Early return pattern applied; no deep indentation
 - [ ] C++ code uses RAII; no raw `new`/`delete` or raw `char*` buffers
+  <<skill:cpp-best-practices>> — enforce decomposition into focused functions (< 6 complexity each)
 - [ ] Python route handlers delegate validation/binding/serialization to separate functions
+  <<skill:python-fastapi>> — use Pydantic models for all request/response schemas
 - [ ] TypeScript components are declarative; logic extracted to handlers/hooks
 - [ ] `LogEntry` immutability invariant verified — no code mutates indexed records
 - [ ] Time-ordering invariant verified — index queries return `timestamp`-sorted results
 - [ ] C++ ↔ Python binding memory safety verified (GIL, no dangling references)
+  <<skill:pybind11-memory-safety>> — manage GIL during long-running index queries; no dangling references across boundary
 - [ ] PR evidence provided (execution logs, benchmark data, or test output)
+  <<skill:googletest>> — maintain 28/28 GoogleTest passing; add tests for new functions
+- [ ] Kafka data path compliance verified
+  <<skill:kafka-integration>> — ensure ingestion → Kafka → stream processor → index pipeline is wired end-to-end
+- [ ] Frontend component declarative structure verified
+  <<skill:react-typescript>> — use lookup maps instead of switch/if-else for log level badge colors
