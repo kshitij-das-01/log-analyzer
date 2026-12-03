@@ -15,6 +15,10 @@ Makefile
 *.gch
 *.pch
 
+# Plan Docs
+docs/plan-docs/
+docs/plan-implementation/
+
 # Python
 __pycache__/
 *.py[cod]
@@ -87,6 +91,18 @@ cmake-build-*/
 
 # Code intelligence cache
 codedb.snapshot
+
+# Skill cache (auto-installed by npx skills)
+.agents/
+skills-lock.json
+
+# Log export / import
+logs_export.json
+logs/
+
+# Python cache / backup files
+src/python/src/log_analyzer_api/api/routes/logs.py.bak
+src/python/src/log_analyzer_api/schemas.py.bak
 
 # Kubernetes / Docker
 *.env

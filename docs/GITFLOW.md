@@ -177,3 +177,18 @@ index with time-ordered insertion and query support.
 
 Closes #12
 ```
+
+## 🛠 Skill Installation (Post-D8)
+
+After commit D8, install the following skills to enable automated quality verification and specialized capabilities per the project's polyglot architecture:
+
+| Skill | Focus Area | Install |
+| :--- | :--- | :--- |
+| `cpp-best-practices` | C++ complexity ≤ 6, RAII, decomposition patterns | `npx skills add vercel-labs/agent-skills@cpp-best-practices` |
+| `python-fastapi` | Pydantic models, FastAPI validation, exception mapping | `npx skills add anthropics/skills@python-fastapi` |
+| `googletest` | C++ test suite maintenance, 28/28 passing | `npx skills add googletest-integration/skills` |
+| `pybind11-memory-safety` | GIL management, no dangling refs across C++↔Python | `npx skills add pybind11/skills@memory-safety` |
+| `kafka-integration` | End-to-end ingestion → Kafka → stream processor | `npx skills add kafka-integration/skills` |
+| `react-typescript` | Frontend declarative components, lookup maps | `npx skills add vercel-labs/agent-skills@react-best-practices` |
+
+**Usage:** After installation, annotate checklist items in `docs/code-complexity-and-quality.md` with `<<skill:name>>` tags for automated verification.

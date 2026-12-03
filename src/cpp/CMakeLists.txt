@@ -6,18 +6,64 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Source files including Kafka
+set(SOURCE_FILES
+    src/LogLevel.cpp
+    src/LogEntry.cpp
+    src/InMemoryIndex.cpp
+    src/kafka/kafka_producer.cpp
+    src/kafka/kafka_consumer.cpp
+    src/kafka/kafka_topic_manager.cpp
+)
+
+add_library(log_analyzer_core ${SOURCE_FILES})
+
 # Include directories
-include_directories(${CMAKE_SOURCE_DIR}/include)
+include_directories(${CMAKE_SOURCE_DIR}/src/cpp/include)
 
-# Source files will be added here as implementation progresses
-# set(SOURCE_FILES
-#     src/LogEntry.cpp
-#     src/InMemoryIndex.cpp
-# )
+# librdkafka v2.16.0 — Homebrew installed on macOS
+set(LIBRDKAFKA_ROOT /opt/homebrew/Cellar/librdkafka/2.16.0_1)
+include_directories(${LIBRDKAFKA_ROOT}/include/librdkafka)
+set(LIBRDKAFKA_LIBRARY ${LIBRDKAFKA_ROOT}/lib/librdkafka)
 
-# add_library(log_analyzer_core ${SOURCE_FILES})
+target_link_libraries(log_analyzer_core PRIVATE ${LIBRDKAFKA_LIBRARY})
 
-# GoogleTest will be added here when tests are implemented
-# find_package(GTest REQUIRED)
-# add_executable(log_analyzer_tests tests/test_LogEntry.cpp)
-# target_link_libraries(log_analyzer_tests GTest::gtest_main)
+# pybind11 bindings module for Python integration
+find_package(pybind11 REQUIRED)
+
+add_library(log_analyzer_bindings SHARED
+    src/bindings/bindings.cpp
+)
+target_include_directories(log_analyzer_bindings PRIVATE
+    ${CMAKE_SOURCE_DIR}/src/cpp/src
+)
+set_target_properties(log_analyzer_bindings PROPERTIES
+    PYBIND11_MODULE log_analyzer_bindings
+    CXX_STANDARD 17
+)
+target_link_libraries(log_analyzer_bindings PRIVATE log_analyzer_core pybind11::pybind11)
+
+# Python library linking - needed for pybind11 C API symbols
+find_package(PythonLibs REQUIRED)
+target_link_libraries(log_analyzer_bindings PRIVATE ${PYTHON_LIBRARIES})
+
+# GoogleTest — fetch and build
+include(FetchContent)
+FetchContent_Declare(
+    googletest
+    URL https://github.com/google/googletest/archive/refs/tags/v1.14.0.zip
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+FetchContent_MakeAvailable(googletest)
+
+# Test executable
+add_executable(log_analyzer_tests
+    tests/test_LogLevel.cpp
+    tests/test_LogEntry.cpp
+    tests/test_InMemoryIndex.cpp
+)
+target_link_libraries(log_analyzer_tests PRIVATE log_analyzer_core GTest::gtest_main)
+
+# Enable testing
+include(CTest)
+add_test(NAME log_analyzer_tests COMMAND log_analyzer_tests)
