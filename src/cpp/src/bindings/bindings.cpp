@@ -3,6 +3,9 @@
 #include <log_analyzer/QueryParams.h>
 #include <log_analyzer/LogEntry.h>
 #include <log_analyzer/LogLevel.h>
+#include <kafka/kafka_producer.h>
+#include <kafka/kafka_consumer.h>
+#include <kafka/kafka_topic_manager.h>
 #include <sstream>
 #include <fstream>
 #include <iostream>
@@ -199,4 +202,25 @@ PYBIND11_MODULE(log_analyzer_bindings, m) {
         return populate_from_log_files(log_dir);
     }, "Parse syslog files and insert into InMemoryIndex",
          py::arg("log_dir"));
+
+    // Kafka Pybind11 Bindings
+    py::class_<KafkaProducer>(m, "KafkaProducer")
+        .def(py::init<const std::string&>())
+        .def("produce", &KafkaProducer::produce)
+        .def("flush", &KafkaProducer::flush)
+        .def("is_connected", &KafkaProducer::is_connected);
+
+    py::class_<KafkaConsumer>(m, "KafkaConsumer")
+        .def(py::init<const std::string&, const std::string&>())
+        .def("subscribe", &KafkaConsumer::subscribe)
+        .def("consume", &KafkaConsumer::consume)
+        .def("commit", &KafkaConsumer::commit);
+
+    py::class_<KafkaTopicManager>(m, "KafkaTopicManager")
+        .def(py::init<const std::string&>())
+        .def("create_topic", &KafkaTopicManager::create_topic)
+        .def("list_topics", &KafkaTopicManager::list_topics)
+        .def("delete_topic", &KafkaTopicManager::delete_topic);
+
+    m.attr("KAFKA_AVAILABLE") = py::bool_(true);
 }

@@ -4,7 +4,6 @@
 #include <vector>
 #include <map>
 #include <memory>
-#include <rdkafkacpp.h>
 
 class KafkaTopicManager {
 public:
@@ -27,7 +26,5 @@ public:
     bool is_initialized() const;
 
 private:
-    // Internal Admin instance
-    std::unique_ptr<RdKafka::Admin> admin_;
     std::string brokers_;
 };

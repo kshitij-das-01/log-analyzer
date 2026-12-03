@@ -212,6 +212,21 @@ For high-risk changes (binding interface, Kafka schema, index structure), invoke
 | **Hotfix** | `main` → `hotfix/<ver>` | Urgent production fix | No (local) |
 | **Push hotfix** | `hotfix/<ver>` → remote | `git push origin hotfix/<ver>` | **Yes — user approval** |
 
+## 8b. Skill Installation (Post-D8)
+
+After commit D8, install the following skills to enforce project standards and provide specialized capabilities:
+
+| Skill | Purpose | Install Command |
+| :--- | :--- | :--- |
+| `cpp-best-practices` | C++ complexity ≤ 6, RAII compliance, function decomposition | `npx skills add vercel-labs/agent-skills@cpp-best-practices` |
+| `python-fastapi` | Pydantic models, FastAPI route validation, exception mapping | `npx skills add anthropics/skills@python-fastapi` |
+| `googletest` | C++ GoogleTest patterns, test fixture maintenance | `npx skills add googletest-integration/skills` |
+| `pybind11-memory-safety` | GIL management, no dangling references, type conversion safety | `npx skills add pybind11/skills@memory-safety` |
+| `kafka-integration` | Kafka data path design, ingestion → stream processor wiring | `npx skills add kafka-integration/skills` |
+| `react-typescript` | React declarative components, lookup maps for styling | `npx skills add vercel-labs/agent-skills@react-best-practices` |
+
+**After installing skills**, reference `<<skill:name>>` annotations in checklist items above to enable automated quality verification.
+
 
 
 

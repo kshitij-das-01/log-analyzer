@@ -6,28 +6,36 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Source files
+# Source files including Kafka
 set(SOURCE_FILES
     src/LogLevel.cpp
     src/LogEntry.cpp
     src/InMemoryIndex.cpp
+    src/kafka/kafka_producer.cpp
+    src/kafka/kafka_consumer.cpp
+    src/kafka/kafka_topic_manager.cpp
 )
 
 add_library(log_analyzer_core ${SOURCE_FILES})
 
-# librdkafka — use system-installed library (Homebrew on macOS)
-set(LIBRDKAFKA_INCLUDE_DIR /opt/homebrew/Cellar/librdkafka/2.16.0_1/include)
+# Include directories
+include_directories(${CMAKE_SOURCE_DIR}/src/cpp/include)
 
-# Correct include path: headers are at src/cpp/include/log_analyzer/
-include_directories(/Users/kshitij_das_01/00_Main/02_Workspace/01_Programming/CPP_Projects/log-analyzer/src/cpp/include)
+# librdkafka v2.16.0 — Homebrew installed on macOS
+set(LIBRDKAFKA_ROOT /opt/homebrew/Cellar/librdkafka/2.16.0_1)
+include_directories(${LIBRDKAFKA_ROOT}/include/librdkafka)
+set(LIBRDKAFKA_LIBRARY ${LIBRDKAFKA_ROOT}/lib/librdkafka)
 
-include_directories(${LIBRDKAFKA_INCLUDE_DIR})
+target_link_libraries(log_analyzer_core PRIVATE ${LIBRDKAFKA_LIBRARY})
 
 # pybind11 bindings module for Python integration
 find_package(pybind11 REQUIRED)
 
 add_library(log_analyzer_bindings SHARED
     src/bindings/bindings.cpp
+)
+target_include_directories(log_analyzer_bindings PRIVATE
+    ${CMAKE_SOURCE_DIR}/src/cpp/src
 )
 set_target_properties(log_analyzer_bindings PROPERTIES
     PYBIND11_MODULE log_analyzer_bindings
