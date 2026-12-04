@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Source files including Kafka
+# Source files including Kafka and Ingestor
 set(SOURCE_FILES
     src/LogLevel.cpp
     src/LogEntry.cpp
@@ -14,6 +14,7 @@ set(SOURCE_FILES
     src/kafka/kafka_producer.cpp
     src/kafka/kafka_consumer.cpp
     src/kafka/kafka_topic_manager.cpp
+    src/ingestor/ingestor.cpp
 )
 
 add_library(log_analyzer_core ${SOURCE_FILES})
