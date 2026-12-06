@@ -31,13 +31,13 @@ const levelLabels: Record<string, string> = {
   FATAL: 'FATAL',
 };
 
-export const LogBadge: React.FC<{ level: string; className?: string }> = ({ level, className }) => {
+export const LogBadge: React.FC<{ level: string; className?: string }> = ({ level, className: classNameProp }) => {
   const color = levelColors[level] || '#6B7280';
   const label = levelLabels[level] || level;
   
   return (
     <span
-      className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2"
+      className={classNameProp || "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2"}
       style={{ backgroundColor: color, color: '#fff' }}
       aria-label={level}
       title={level}
@@ -45,8 +45,4 @@ export const LogBadge: React.FC<{ level: string; className?: string }> = ({ leve
       {label}
     </span>
   );
-};
-
-LogBadge.defaultProps = {
-  className: '',
 };

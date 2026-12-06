@@ -27,6 +27,20 @@ export const MetricsDashboard: React.FC = () => {
     });
   }, []);
 
+  if (loading) {
+    return (
+      <div className="py-8 text-center">
+        <span className="animate-pulse flex items-center justify-center h-8 w-8 rounded-md bg-gray-100 text-gray-500">
+          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </svg>
+        </span>
+        <span className="ml-3 text-sm text-gray-600">Loading dashboard stats</span>
+      </div>
+    );
+  }
+
   const byLevelEntries = Object.entries(stats.byLevel).map(([level, count]) => ({
     level,
     count: Number(count),
@@ -52,7 +66,7 @@ export const MetricsDashboard: React.FC = () => {
               <span className="text-xs font-medium text-gray-500 capitalize">{item.level}</span>
               <span className="flex-1">{item.count}</span>
             </div>
-          ))
+          ))}
         </div>
       </div>
 
@@ -60,8 +74,8 @@ export const MetricsDashboard: React.FC = () => {
         <div className="text-sm text-gray-500">Level Distribution</div>
         <div className="mt-2 h-24 bg-gray-100 rounded-lg overflow-hidden">
           {byLevelEntries.map((item) => (
-            <div key={item.level} className="h-full bg-primary-500 rounded-t" style={{ width: `${item.count / stats.total * 100}%` }}/>
-          ))
+            <div key={item.level} className="h-full bg-primary-500 rounded-t" style={{ width: `${item.count / stats.total * 100}%` }} />
+          ))}
         </div>
       </div>
 
@@ -73,7 +87,7 @@ export const MetricsDashboard: React.FC = () => {
               <span className="w-20 truncate">{item.service || 'unknown'}</span>
               <span className="flex-1">{item.count}</span>
             </div>
-          ))
+          ))}
         </div>
       </div>
     </div>

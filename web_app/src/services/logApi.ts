@@ -1,4 +1,3 @@
-import { LogEntry } from '../types/logEntry';
 
 const API_BASE = '/api';
 
