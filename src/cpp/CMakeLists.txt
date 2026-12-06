@@ -15,6 +15,8 @@ set(SOURCE_FILES
     src/kafka/kafka_consumer.cpp
     src/kafka/kafka_topic_manager.cpp
     src/ingestor/ingestor.cpp
+    src/stream_processor/stream_processor.cpp
+    src/stream_processor/enrichment.cpp
 )
 
 add_library(log_analyzer_core ${SOURCE_FILES})
