@@ -47,10 +47,29 @@ TEST(ParserTest, ExtractFieldsSyslog) {
         rawLevel, timestampNs, message);
     
     EXPECT_EQ(success, true);
+    EXPECT_GT(timestampNs, 0ULL);  // Timestamp should be parsed from syslog line
     EXPECT_EQ(rawLevel, "INFO");
     EXPECT_EQ(sourceFile, "app.cpp");
     EXPECT_EQ(hostname, "host");
     EXPECT_EQ(message, "User logged in");
+}
+
+TEST(ParserTest, ExtractFieldsSyslogTimestampParsed) {
+    // Verify that syslog timestamps are actually parsed to epoch nanoseconds
+    std::string rawLevel, sourceFile, serviceName, hostname, message;
+    uint64_t timestampNs = 0;
+    
+    bool success = extractFields(
+        "Jan 15 10:30:45 host app.cpp INFO User logged in",
+        LogFormat::SYSLOG,
+        sourceFile, serviceName, hostname,
+        rawLevel, timestampNs, message);
+    
+    EXPECT_EQ(success, true);
+    // Jan 15 2026 10:30:45 UTC = ~1768463445 seconds from epoch
+    // In nanoseconds: ~1768463445000000000
+    EXPECT_GT(timestampNs, 1700000000000000000ULL);  // After year 2023
+    EXPECT_LT(timestampNs, 1800000000000000000ULL);  // Before year 2027
 }
 
 TEST(ParserTest, ExtractFieldsJson) {

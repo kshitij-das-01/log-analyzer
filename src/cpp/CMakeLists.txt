@@ -11,6 +11,7 @@ set(SOURCE_FILES
     src/LogLevel.cpp
     src/LogEntry.cpp
     src/InMemoryIndex.cpp
+    src/parser/format.cpp
     src/kafka/kafka_producer.cpp
     src/kafka/kafka_consumer.cpp
     src/kafka/kafka_topic_manager.cpp
@@ -70,6 +71,7 @@ add_executable(log_analyzer_tests
     tests/test_LogLevel.cpp
     tests/test_LogEntry.cpp
     tests/test_InMemoryIndex.cpp
+    tests/test_parser.cpp
 )
 target_include_directories(log_analyzer_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
