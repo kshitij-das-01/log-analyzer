@@ -28,12 +28,12 @@ public:
     /// Check if the processor is running
     bool is_running() const;
 
-private:
-    /// Process a single Kafka message
+    /// Process a single Kafka message (public for testing)
     /// @param raw_message Raw Kafka message value (JSON string)
     /// @return true if successfully processed and indexed, false otherwise
     bool process_message(const std::string& raw_message);
 
+private:
     /// Enrich a LogEntry with hostname and service tagging
     /// @param entry LogEntry to enrich
     void enrich_entry(LogEntry& entry);

@@ -72,11 +72,14 @@ add_executable(log_analyzer_tests
     tests/test_LogEntry.cpp
     tests/test_InMemoryIndex.cpp
     tests/test_parser.cpp
+    tests/test_stream_processor.cpp
 )
 target_include_directories(log_analyzer_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${LIBRDKAFKA_ROOT}/include/librdkafka
 )
-target_link_libraries(log_analyzer_tests PRIVATE log_analyzer_core GTest::gtest_main)
+target_link_libraries(log_analyzer_tests PRIVATE log_analyzer_core GTest::gtest_main ${LIBRDKAFKA_LIBRARY} ${LIBRDKAFKA_CPP_LIBRARY})
 
 # Enable testing
 include(CTest)
