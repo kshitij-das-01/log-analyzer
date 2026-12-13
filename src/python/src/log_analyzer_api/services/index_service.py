@@ -280,36 +280,53 @@ async def __run_in_executor(func, *args) -> Any:
 
 # D3: Data population using C++ ingestion script as primary path
 async def populate_from_log_files(log_dir: str = "sample-data/logs") -> Dict[str, Any]:
-    """Populate InMemoryIndex from syslog-format log files.
+    """Populate InMemoryIndex from syslog-format log files via C++ bindings.
     
-    Uses C++ ingestion script as primary data path (verified: 21 entries loaded).
-    Python populate_from_log_files is callable but currently returns 0 entries;
-    this function provides reliable data loading.
+    Uses C++ pybind11 bindings to parse syslog files and insert into InMemoryIndex.
+    Falls back to C++ ingestion script if bindings are unavailable.
+    
+    Args:
+        log_dir: Directory containing syslog-format log files
+
+    Returns:
+        Dict with population status and entry count
     """
-    import subprocess
-    import json
-    
     try:
-        # Run C++ ingestion script
+        # Try C++ bindings first (direct, no subprocess)
+        entries_loaded = cpp_bindings.populate_from_log_files(log_dir)
+        index_size_val = cpp_bindings.index_size()
+
+        if entries_loaded > 0:
+            return {
+                "success": True,
+                "entries_loaded": entries_loaded,
+                "index_size": index_size_val,
+                "log_directory": log_dir,
+                "method": "cpp_bindings",
+                "details": f"Loaded {entries_loaded} entries via C++ bindings"
+            }
+
+        # Fallback: try C++ ingestion script if bindings returned 0
+        import subprocess
+
         result = subprocess.run(
             ["./scripts/ingest_sample_data", log_dir],
             capture_output=True,
             text=True,
-            cwd="/Users/kshitij_das_01/00_Main/02_Workspace/01_Programming/CPP_Projects/log-analyzer"
         )
-        
+
         output = result.stdout
-        
+
         # Parse the ingestion summary from output
         entries_loaded = 0
         index_size = 0
-        
+
         for line in output.split("\n"):
             if line.startswith("Entries loaded:"):
                 entries_loaded = int(line.split(":")[1].strip())
             elif line.startswith("Index size:"):
                 index_size = int(line.split(":")[1].strip())
-        
+
         return {
             "success": True,
             "entries_loaded": entries_loaded,
@@ -318,7 +335,7 @@ async def populate_from_log_files(log_dir: str = "sample-data/logs") -> Dict[str
             "method": "cpp_ingestion_script",
             "details": output.strip()
         }
-        
+
     except Exception as e:
         return {
             "success": False,

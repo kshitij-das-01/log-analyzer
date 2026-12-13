@@ -129,6 +129,49 @@ def query_index(params: Dict[str, Any]) -> List[Dict[str, Any]]:
     return _placeholder_query_index(params)
 
 
+def populate_from_log_files(log_dir: str) -> int:
+    """Populate InMemoryIndex from syslog-format log files via C++ bindings.
+
+    Args:
+        log_dir: Directory containing syslog-format log files (app1.log, system.log)
+
+    Returns:
+        Number of entries loaded. 0 if bindings not available or error.
+    """
+    if _has_real_bindings and _cpp_bindings_module is not None:
+        try:
+            func = getattr(_cpp_bindings_module, "populate_from_log_files", None)
+            if func is not None and callable(func):
+                # Convert to absolute path so C++ can find the files regardless of CWD
+                abs_dir = os.path.abspath(log_dir)
+                result = func(abs_dir)
+                if isinstance(result, int):
+                    return result
+        except Exception:
+            pass
+    return 0
+
+
+def index_size() -> int:
+    """Get current InMemoryIndex size via C++ bindings.
+
+    Returns:
+        Number of entries in the index. 0 if bindings not available.
+    """
+    if _has_real_bindings and _cpp_bindings_module is not None:
+        try:
+            func = getattr(_cpp_bindings_module, "index_size", None)
+            if func is not None and callable(func):
+                result = func()
+                if isinstance(result, dict):
+                    return result.get("size", 0)
+                if isinstance(result, int):
+                    return result
+        except Exception:
+            pass
+    return 0
+
+
 def has_real_bindings() -> bool:
     """Check if real pybind11 bindings are loaded."""
     return _has_real_bindings
