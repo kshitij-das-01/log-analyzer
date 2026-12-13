@@ -1,6 +1,6 @@
-#include "ingestor.h"
+#include "log_analyzer/ingestor.h"
 
-#include "parser/format.h"
+#include "log_analyzer/parser/format.h"
 
 #include <kafka/kafka_producer.h>
 

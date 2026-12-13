@@ -1,10 +1,12 @@
-from typing import Optional
+from typing import Optional, List
+
+from enum import StrEnum
 
 from pydantic import BaseModel, Field
 
 
-class LogLevel(str):
-    """Log level string values."""
+class LogLevel(StrEnum):
+    """Strict log level string values."""
     UNKNOWN = "UNKNOWN"
     TRACE = "TRACE"
     DEBUG = "DEBUG"
@@ -93,19 +95,6 @@ class LogsResponse(BaseModel):
     limit: int
     page: int = 1
     total_pages: int = 1
-
-    model_config = {"arbitrary_types_allowed": True}
-
-
-# D4: FastAPI endpoint response models
-model_config = {"arbitrary_types_allowed": True}
-
-
-class LogsResponse(BaseModel):
-    """Response wrapper for logs endpoints."""
-    logs: list[LogEntryResponse]
-    count: int
-    limit: int
 
     model_config = {"arbitrary_types_allowed": True}
 
