@@ -100,3 +100,5 @@ void StreamProcessor::handle_parse_error(const std::string& error) {
     std::cerr << "[stream_processor] Parse error: " << error << std::endl;
     // Log and skip — never crash
 }
+
+}  // namespace log_analyzer

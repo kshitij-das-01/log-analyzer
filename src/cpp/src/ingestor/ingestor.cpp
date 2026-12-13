@@ -21,7 +21,7 @@ namespace log_analyzer {
 // ----------------------------------------------------------------------------
 
 
-Ingestor::Ingestor(KafkaProducer& producer) : producer_(producer) {}
+Ingestor::Ingestor(::KafkaProducer& producer) : producer_(producer) {}
 
 
 Ingestor::~Ingestor() = default;
@@ -109,12 +109,11 @@ std::optional<LogEntry> Ingestor::tryParseLine(std::string_view rawLine)
     //    (factory method guarantees immutability; private constructor)
     LogEntry entry = LogEntry::CreateFromRaw(
         timestampNs,
-        LogLevel::ParseLogLevel(rawLevel),
-        std::string(sourceFile),
-        std::string(serviceName),
-        std::string(hostname),
-        std::string(message),
-        rawLevel);
+        rawLevel,
+        sourceFile,
+        serviceName,
+        hostname,
+        message);
 
     // Validate invariants before returning
     if (!entry.IsValid()) {
@@ -176,18 +175,11 @@ void Ingestor::logError(std::string_view line, std::string_view errorDescr)
     std::cerr << "[ingestor] error: " << errorDescr;
     if (!line.empty()) {
         std::cerr << " — line snippet: " << (line.size() > 50
-                         ? line.substr(0, 50) + "..."
+                         ? std::string(line.substr(0, 50)) + "..."
                          : std::string(line));
     }
     std::cerr << std::endl;
 }
-
-
-// ----------------------------------------------------------------------------
-// Explicit destructor suppression (RAII — member reference, no ownership)
-// ----------------------------------------------------------------------------
-
-Ingestor::~Ingestor() = default;
 
 
 }  // namespace log_analyzer

@@ -22,14 +22,18 @@ set(SOURCE_FILES
 add_library(log_analyzer_core ${SOURCE_FILES})
 
 # Include directories
-include_directories(${CMAKE_SOURCE_DIR}/src/cpp/include)
+target_include_directories(log_analyzer_core PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
 
 # librdkafka v2.16.0 — Homebrew installed on macOS
 set(LIBRDKAFKA_ROOT /opt/homebrew/Cellar/librdkafka/2.16.0_1)
-include_directories(${LIBRDKAFKA_ROOT}/include/librdkafka)
-set(LIBRDKAFKA_LIBRARY ${LIBRDKAFKA_ROOT}/lib/librdkafka)
+target_include_directories(log_analyzer_core PRIVATE ${LIBRDKAFKA_ROOT}/include/librdkafka)
+set(LIBRDKAFKA_LIBRARY ${LIBRDKAFKA_ROOT}/lib/librdkafka.dylib)
+set(LIBRDKAFKA_CPP_LIBRARY ${LIBRDKAFKA_ROOT}/lib/librdkafka++.dylib)
 
-target_link_libraries(log_analyzer_core PRIVATE ${LIBRDKAFKA_LIBRARY})
+target_link_libraries(log_analyzer_core PRIVATE ${LIBRDKAFKA_LIBRARY} ${LIBRDKAFKA_CPP_LIBRARY})
 
 # pybind11 bindings module for Python integration
 find_package(pybind11 REQUIRED)
@@ -38,13 +42,15 @@ add_library(log_analyzer_bindings SHARED
     src/bindings/bindings.cpp
 )
 target_include_directories(log_analyzer_bindings PRIVATE
-    ${CMAKE_SOURCE_DIR}/src/cpp/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${LIBRDKAFKA_ROOT}/include/librdkafka
 )
 set_target_properties(log_analyzer_bindings PROPERTIES
     PYBIND11_MODULE log_analyzer_bindings
     CXX_STANDARD 17
 )
-target_link_libraries(log_analyzer_bindings PRIVATE log_analyzer_core pybind11::pybind11)
+target_link_libraries(log_analyzer_bindings PRIVATE log_analyzer_core pybind11::pybind11 ${LIBRDKAFKA_LIBRARY} ${LIBRDKAFKA_CPP_LIBRARY})
 
 # Python library linking - needed for pybind11 C API symbols
 find_package(PythonLibs REQUIRED)
@@ -64,6 +70,9 @@ add_executable(log_analyzer_tests
     tests/test_LogLevel.cpp
     tests/test_LogEntry.cpp
     tests/test_InMemoryIndex.cpp
+)
+target_include_directories(log_analyzer_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 target_link_libraries(log_analyzer_tests PRIVATE log_analyzer_core GTest::gtest_main)
 

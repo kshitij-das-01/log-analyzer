@@ -18,7 +18,7 @@
 log_analyzer::InMemoryIndex g_index;
 
 // Helper: convert Python dict to C++ QueryParams
-log_analyzer::QueryParams dict_to_query_params(py::dict params) {
+py::object dict_to_query_params(py::dict params) {
     log_analyzer::QueryParams qp;
 
     if (params.contains("start_time_ns")) {
@@ -52,7 +52,7 @@ log_analyzer::QueryParams dict_to_query_params(py::dict params) {
             qp.limit = val.cast<uint64_t>();
     }
 
-    return qp;
+    return py::cast(qp);
 }
 
 // Helper: safely convert LogEntry to Python dict — copies strings to avoid dangling references
@@ -236,11 +236,12 @@ py::dict query_with_gil_management(py::dict params) {
 py::dict index_size_safe() {
     try {
         size_t size = index_size();
-        return py::dict("size"_a = size);
+        py::dict result;
+        result["size"] = size;
+        return result;
     } catch (...) {
         PyErr_SetString(PyExc_RuntimeError, "Error getting index size");
-        py::throw_error_already_set();
-        return py::dict();
+        throw py::error_already_set();
     }
 }
 
@@ -250,12 +251,10 @@ int populate_from_log_files_safe(const std::string& log_dir) {
         return populate_from_log_files(log_dir);
     } catch (const std::exception& e) {
         PyErr_SetString(PyExc_RuntimeError, e.what());
-        py::throw_error_already_set();
-        return -1;
+        throw py::error_already_set();
     } catch (...) {
         PyErr_SetString(PyExc_RuntimeError, "Unknown error in populate_from_log_files");
-        py::throw_error_already_set();
-        return -1;
+        throw py::error_already_set();
     }
 }
 

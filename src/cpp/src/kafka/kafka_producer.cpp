@@ -74,7 +74,7 @@ bool KafkaProducer::produce(const std::string& topic,
     // Create topic object if not already created
     RdKafka::Topic* topic_obj = RdKafka::Topic::create(producer_.get(),
                                                         topic,
-                                                        RdKafka::Topic::PARTITION_UA,
+                                                        nullptr,
                                                         errstr);
     if (!topic_obj) {
         std::cerr << "Failed to create Kafka topic object: " << errstr << std::endl;
@@ -85,14 +85,12 @@ bool KafkaProducer::produce(const std::string& topic,
     RdKafka::ErrorCode err = producer_->produce(
         topic_obj,
         RdKafka::Topic::PARTITION_UA,  // let rdkafka select partition (we provide key)
-        RdKafka::MSGFLAGS_NONE,
+        0,  // msg flags (none)
         const_cast<void*>(reinterpret_cast<const void*>(value)),  // message value
         val_len,
         const_cast<void*>(reinterpret_cast<const void*>(key)),  // key
         key_len,
-        0,  // opaque
-        &KafkaProducer::dr_msg_cb,  // delivery report callback
-        this);
+        this);  // msg_opaque
 
     if (err != RdKafka::ERR_NO_ERROR) {
         std::cerr << "Failed to produce message to Kafka topic " << topic
@@ -122,7 +120,7 @@ void KafkaProducer::dr_msg_cb(RdKafka::Message& message, void* opaque) {
 }
 
 bool KafkaProducer::is_connected() const {
-    return producer_ != nullptr && producer_->out_len() > 0;
+    return producer_ != nullptr && producer_->outq_len() > 0;
 }
 
 bool KafkaProducer::flush(int timeout_ms) {

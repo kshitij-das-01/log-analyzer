@@ -10,7 +10,8 @@ public:
     ~KafkaProducer();
 
     // Produce a message to a Kafka topic
-    bool produce(const std::string& topic, const std::string& key, const std::string& value);
+    bool produce(const std::string& topic, const char* key, size_t key_len,
+                 const char* value, size_t val_len);
 
     // Flush all pending messages
     bool flush(int timeout_ms = 5000);
