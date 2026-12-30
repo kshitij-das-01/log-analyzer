@@ -8,22 +8,22 @@
 class KafkaConsumer {
 public:
     explicit KafkaConsumer(const std::string& brokers, const std::string& group_id);
-    ~KafkaConsumer();
+    virtual ~KafkaConsumer();
 
     // Subscribe to topics
-    bool subscribe(const std::vector<std::string>& topics);
+    virtual bool subscribe(const std::vector<std::string>& topics);
 
     // Consume a message with timeout (ms)
-    std::string consume(int timeout_ms);
+    virtual std::string consume(int timeout_ms);
 
     // Commit offsets
-    bool commit();
+    virtual bool commit();
 
     // Unsubscribe from all topics
-    void unsubscribe();
+    virtual void unsubscribe();
 
     // Check if connected
-    bool is_connected() const;
+    virtual bool is_connected() const;
 
 private:
     // Rebalance callback

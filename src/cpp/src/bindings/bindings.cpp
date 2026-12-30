@@ -6,11 +6,16 @@
 #include <kafka/kafka_producer.h>
 #include <kafka/kafka_consumer.h>
 #include <kafka/kafka_topic_manager.h>
+#include <cctype>
+#include <chrono>
+#include <ctime>
 #include <sstream>
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <map>
+#include <unordered_map>
 #include <vector>
 #include <stdexcept>
 
@@ -18,7 +23,7 @@
 log_analyzer::InMemoryIndex g_index;
 
 // Helper: convert Python dict to C++ QueryParams
-log_analyzer::QueryParams dict_to_query_params(py::dict params) {
+py::object dict_to_query_params(py::dict params) {
     log_analyzer::QueryParams qp;
 
     if (params.contains("start_time_ns")) {
@@ -52,7 +57,7 @@ log_analyzer::QueryParams dict_to_query_params(py::dict params) {
             qp.limit = val.cast<uint64_t>();
     }
 
-    return qp;
+    return py::cast(qp);
 }
 
 // Helper: safely convert LogEntry to Python dict — copies strings to avoid dangling references
@@ -80,83 +85,100 @@ py::dict log_entry_to_dict_safe(const log_analyzer::LogEntry* entry) {
     return result;
 }
 
+// Parse a syslog timestamp ("Mon DD HH:MM:SS") using the current year, in UTC.
+// Returns epoch nanoseconds, or 0 if the timestamp cannot be parsed.
+uint64_t parse_syslog_timestamp_ns(const std::string& month_str,
+                                   const std::string& day_str,
+                                   const std::string& time_str) {
+    static const std::unordered_map<std::string, int> month_map = {
+        {"jan", 1}, {"feb", 2}, {"mar", 3}, {"apr", 4},
+        {"may", 5}, {"jun", 6}, {"jul", 7}, {"aug", 8},
+        {"sep", 9}, {"oct", 10}, {"nov", 11}, {"dec", 12},
+    };
+
+    std::string month_lower;
+    for (char c : month_str) {
+        month_lower.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+    }
+    auto month_it = month_map.find(month_lower);
+    if (month_it == month_map.end()) {
+        return 0;
+    }
+
+    int day = 0, hour = 0, minute = 0, second = 0;
+    try {
+        day = std::stoi(day_str);
+        hour = std::stoi(time_str.substr(0, 2));
+        minute = std::stoi(time_str.substr(3, 2));
+        second = std::stoi(time_str.substr(6, 2));
+    } catch (...) {
+        return 0;
+    }
+
+    // Syslog carries no year — use the current year.
+    const auto now = std::chrono::system_clock::now();
+    const std::time_t now_tt = std::chrono::system_clock::to_time_t(now);
+    const std::tm* now_tm = std::gmtime(&now_tt);
+    const int year = now_tm->tm_year + 1900;
+
+    std::tm tm{};
+    tm.tm_year = year - 1900;
+    tm.tm_mon = month_it->second - 1;
+    tm.tm_mday = day;
+    tm.tm_hour = hour;
+    tm.tm_min = minute;
+    tm.tm_sec = second;
+    tm.tm_isdst = 0;
+
+    const std::time_t epoch = timegm(&tm);
+    if (epoch == -1) {
+        return 0;
+    }
+    return static_cast<uint64_t>(epoch) * 1'000'000'000ULL;
+}
+
+// Parse one syslog file and insert entries into the global index.
+// Returns the number of entries inserted. Unparseable lines are skipped.
+int populate_syslog_file(const std::string& path) {
+    std::ifstream stream(path);
+    if (!stream.is_open()) {
+        return 0;
+    }
+
+    int count = 0;
+    std::string line;
+    while (std::getline(stream, line)) {
+        // "Mon DD HH:MM:SS host source_file level message"
+        std::istringstream iss(line);
+        std::string month_str, day_str, time_str, host, source_file, level;
+        if (!(iss >> month_str >> day_str >> time_str >> host >> source_file >> level)) {
+            continue;
+        }
+        // Message is the remainder of the line (may contain spaces)
+        std::string message;
+        std::getline(iss >> std::ws, message);
+
+        uint64_t timestamp_ns = parse_syslog_timestamp_ns(month_str, day_str, time_str);
+
+        // Service = source filename without the .cpp extension
+        size_t dot_pos = source_file.find(".cpp");
+        std::string service = (dot_pos != std::string::npos)
+                                  ? source_file.substr(0, dot_pos)
+                                  : source_file;
+
+        log_analyzer::LogEntry entry = log_analyzer::LogEntry::CreateFromRaw(
+            timestamp_ns, level, source_file, service, host, message);
+        g_index.Insert(entry);
+        count++;
+    }
+    return count;
+}
+
 // Populate InMemoryIndex from syslog-format log files
 int populate_from_log_files(const std::string& log_dir) {
     int total_count = 0;
-
-    // Read app1.log
-    std::string app_log = log_dir + "/app1.log";
-    std::ifstream app_file(app_log);
-
-    if (app_file.is_open()) {
-        std::string line;
-        while (std::getline(app_file, line)) {
-            if (line.empty()) continue;
-
-            // Parse syslog line: "Jan 15 10:30:45 host app.cpp INFO User logged in"
-            std::istringstream iss(line);
-            std::string month_str, day_str, time_str, host, file, level, message;
-
-            if (!(iss >> month_str >> day_str >> time_str >> host >> file >> level >> message)) {
-                continue;
-            }
-
-            // Extract service from filename (remove .cpp extension)
-            size_t dot_pos = file.find(".cpp");
-            std::string service = (dot_pos != std::string::npos) ? file.substr(0, dot_pos) : file;
-
-            // Create LogEntry — raw_level is the string like "INFO", "ERROR"
-            log_analyzer::LogEntry entry = log_analyzer::LogEntry::CreateFromRaw(
-                0,  // timestamp_ns (will be 0 for now, same as C++ ingestion script)
-                level,
-                file,
-                service,
-                host,
-                message
-            );
-
-            g_index.Insert(entry);
-            total_count++;
-        }
-        app_file.close();
-    }
-
-    // Read system.log
-    std::string sys_log = log_dir + "/system.log";
-    std::ifstream sys_file(sys_log);
-
-    if (sys_file.is_open()) {
-        std::string line;
-        while (std::getline(sys_file, line)) {
-            if (line.empty()) continue;
-
-            std::istringstream iss(line);
-            std::string month_str, day_str, time_str, host, file, level, message;
-
-            if (!(iss >> month_str >> day_str >> time_str >> host >> file >> level >> message)) {
-                continue;
-            }
-
-            // Extract service from filename
-            size_t dot_pos = file.find(".cpp");
-            std::string service = (dot_pos != std::string::npos) ? file.substr(0, dot_pos) : file;
-
-            // Create LogEntry — raw_level is the string like "INFO", "ERROR"
-            log_analyzer::LogEntry entry = log_analyzer::LogEntry::CreateFromRaw(
-                0,  // timestamp_ns
-                level,
-                file,
-                service,
-                host,
-                message
-            );
-
-            g_index.Insert(entry);
-            total_count++;
-        }
-        sys_file.close();
-    }
-
+    total_count += populate_syslog_file(log_dir + "/app1.log");
+    total_count += populate_syslog_file(log_dir + "/system.log");
     return total_count;
 }
 
@@ -236,11 +258,138 @@ py::dict query_with_gil_management(py::dict params) {
 py::dict index_size_safe() {
     try {
         size_t size = index_size();
-        return py::dict("size"_a = size);
+        py::dict result;
+        result["size"] = size;
+        return result;
     } catch (...) {
         PyErr_SetString(PyExc_RuntimeError, "Error getting index size");
-        py::throw_error_already_set();
-        return py::dict();
+        throw py::error_already_set();
+    }
+}
+
+namespace {
+
+// True if s is non-empty and consists entirely of decimal digits.
+bool is_all_digits(std::string_view s) {
+    if (s.empty()) {
+        return false;
+    }
+    for (char c : s) {
+        if (!std::isdigit(static_cast<unsigned char>(c))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Parse a numeric epoch-nanoseconds string; returns 0 on failure.
+uint64_t parse_epoch_ns(std::string_view ts) {
+    if (!is_all_digits(ts)) {
+        return 0;
+    }
+    try {
+        return std::stoull(std::string(ts));
+    } catch (...) {
+        return 0;
+    }
+}
+
+// Parse the fractional-second digits after '.' into nanoseconds.
+uint64_t parse_fractional_ns(const std::string& ts) {
+    const auto dot_pos = ts.find('.');
+    if (dot_pos == std::string::npos) {
+        return 0;
+    }
+    std::string frac;
+    for (size_t i = dot_pos + 1; i < ts.size() &&
+         std::isdigit(static_cast<unsigned char>(ts[i])); ++i) {
+        frac.push_back(ts[i]);
+    }
+    if (frac.empty()) {
+        return 0;
+    }
+    frac.resize(9, '0');
+    return std::stoull(frac);
+}
+
+// Parse an ISO 8601 timestamp ("YYYY-MM-DDTHH:MM:SS[.fff]Z") to epoch ns.
+uint64_t parse_iso8601_ns(const std::string& ts) {
+    std::tm tm{};
+    if (strptime(ts.c_str(), "%Y-%m-%dT%H:%M:%S", &tm) == nullptr) {
+        return 0;
+    }
+    const time_t epoch = timegm(&tm);
+    if (epoch == -1) {
+        return 0;
+    }
+    return static_cast<uint64_t>(epoch) * 1'000'000'000ULL + parse_fractional_ns(ts);
+}
+
+}  // namespace
+
+// Parse a timestamp string (numeric epoch-ns or ISO 8601) to nanoseconds.
+// Returns 0 when the string is empty or cannot be parsed.
+uint64_t parse_timestamp_to_ns(const std::string& ts) {
+    const uint64_t numeric = parse_epoch_ns(ts);
+    if (numeric != 0) {
+        return numeric;
+    }
+    return parse_iso8601_ns(ts);
+}
+
+// Exception-safe wrapper for reload_index
+py::dict reload_index_safe(const py::list& entries_list) {
+    try {
+        // Convert Python list of dicts to vector<LogEntry>
+        std::vector<log_analyzer::LogEntry> entries;
+        entries.reserve(entries_list.size());
+
+        for (auto item : entries_list) {
+            py::dict entry_dict = item.cast<py::dict>();
+
+            // Extract fields from the dict
+            std::string timestamp_str = entry_dict.contains("timestamp") ? entry_dict["timestamp"].cast<std::string>() : "";
+            std::string log_level_str = entry_dict.contains("log_level") ? entry_dict["log_level"].cast<std::string>() : "INFO";
+            std::string source_file = entry_dict.contains("source_file") ? entry_dict["source_file"].cast<std::string>() : "";
+            std::string service_name = entry_dict.contains("service_name") ? entry_dict["service_name"].cast<std::string>() : "";
+            std::string hostname = entry_dict.contains("hostname") ? entry_dict["hostname"].cast<std::string>() : "";
+            std::string message = entry_dict.contains("message") ? entry_dict["message"].cast<std::string>() : "";
+
+            // Parse timestamp (numeric epoch-ns or ISO 8601)
+            uint64_t timestamp_ns = parse_timestamp_to_ns(timestamp_str);
+
+            // Use provided service_name; fall back to source_file without extension
+            std::string svc = service_name;
+            if (svc.empty()) {
+                size_t dot_pos = source_file.find_last_of(".");
+                svc = (dot_pos != std::string::npos) ? source_file.substr(0, dot_pos) : source_file;
+            }
+
+            // Create LogEntry — CreateFromRaw parses the log level internally
+            log_analyzer::LogEntry entry = log_analyzer::LogEntry::CreateFromRaw(
+                timestamp_ns,
+                log_level_str,
+                source_file,
+                svc,
+                hostname,
+                message
+            );
+            entries.push_back(entry);
+        }
+
+        // Reload the index
+        g_index.ReloadIndex(entries);
+
+        py::dict result;
+        result["status"] = "ok";
+        result["entries_loaded"] = entries.size();
+        return result;
+    } catch (const std::exception& e) {
+        PyErr_SetString(PyExc_RuntimeError, e.what());
+        throw py::error_already_set();
+    } catch (...) {
+        PyErr_SetString(PyExc_RuntimeError, "Unknown error in reload_index");
+        throw py::error_already_set();
     }
 }
 
@@ -250,12 +399,10 @@ int populate_from_log_files_safe(const std::string& log_dir) {
         return populate_from_log_files(log_dir);
     } catch (const std::exception& e) {
         PyErr_SetString(PyExc_RuntimeError, e.what());
-        py::throw_error_already_set();
-        return -1;
+        throw py::error_already_set();
     } catch (...) {
         PyErr_SetString(PyExc_RuntimeError, "Unknown error in populate_from_log_files");
-        py::throw_error_already_set();
-        return -1;
+        throw py::error_already_set();
     }
 }
 
@@ -277,6 +424,12 @@ PYBIND11_MODULE(log_analyzer_bindings, m) {
         return populate_from_log_files_safe(log_dir);
     }, "Parse syslog files and insert into InMemoryIndex",
          py::arg("log_dir"));
+
+    // reload_index: Reload InMemoryIndex from a list of entry dicts
+    m.def("reload_index", [](py::list entries_list) -> py::dict {
+        return reload_index_safe(entries_list);
+    }, "Reload InMemoryIndex from a list of entry dictionaries",
+         py::arg("entries_list"));
 
     // Kafka Pybind11 Bindings
     py::class_<KafkaProducer>(m, "KafkaProducer")

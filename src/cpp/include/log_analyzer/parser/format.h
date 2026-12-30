@@ -33,10 +33,10 @@ enum class LogFormat {
 [[nodiscard]] bool extractFields(
     std::string_view rawLine,
     LogFormat format,
-    std::string_view source_file,
-    std::string_view service_name,
-    std::string_view hostname,
-    std::string raw_level,       // changed from string_view& to string (by value)
+    std::string& source_file,
+    std::string& service_name,
+    std::string& hostname,
+    std::string& raw_level,
     uint64_t& timestamp_ns,
     std::string& message
 ) noexcept;

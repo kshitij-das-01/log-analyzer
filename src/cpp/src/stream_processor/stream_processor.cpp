@@ -11,6 +11,17 @@
 
 namespace log_analyzer {
 
+// Helper: extract a JSON string field value
+static std::string extract_json_string(const std::string& line, std::string_view key) {
+    std::string target = "\"" + std::string(key) + "\":\"";
+    auto pos = line.find(target);
+    if (pos == std::string::npos) return {};
+    pos += target.size();
+    auto end = line.find('"', pos);
+    if (end == std::string::npos) return {};
+    return line.substr(pos, end - pos);
+}
+
 StreamProcessor::StreamProcessor(KafkaConsumer& consumer, InMemoryIndex& index)
     : consumer_(consumer), index_(index) {}
 
@@ -55,8 +66,8 @@ bool StreamProcessor::is_running() const {
 
 bool StreamProcessor::process_message(const std::string& raw_message) {
     // Parse the JSON raw message into a LogEntry
-    // In a full implementation, this would use a JSON parser
-    // For now, we'll validate it looks like JSON and create a basic entry
+    // Expected JSON: {"timestamp":"...","log_level":"...","source_file":"...",
+    //                 "service_name":"...","hostname":"...","message":"...","raw_log_level":"..."}
     
     if (raw_message.empty() || raw_message == " ") {
         return false;
@@ -68,22 +79,55 @@ bool StreamProcessor::process_message(const std::string& raw_message) {
         return false;
     }
     
-    // TODO: Full JSON parsing would go here
-    // For now, create a minimal LogEntry from the raw message
-    // This is a placeholder — real implementation would parse fields from JSON
+    // Parse JSON fields
+    std::string timestamp_str = extract_json_string(raw_message, "timestamp");
+    std::string log_level = extract_json_string(raw_message, "log_level");
+    std::string source_file = extract_json_string(raw_message, "source_file");
+    std::string service_name = extract_json_string(raw_message, "service_name");
+    std::string hostname = extract_json_string(raw_message, "hostname");
+    std::string message = extract_json_string(raw_message, "message");
+    std::string raw_log_level = extract_json_string(raw_message, "raw_log_level");
     
-    // Enrich the entry (hostname, service tagging)
-    // Since we can't fully parse JSON here, we'll skip enrichment for now
+    // If raw_log_level missing, fall back to log_level
+    if (raw_log_level.empty()) {
+        raw_log_level = log_level;
+    }
+    
+    uint64_t timestamp_ns = 0;
+    if (!timestamp_str.empty()) {
+        try {
+            timestamp_ns = std::stoull(timestamp_str);
+        } catch (...) {
+            timestamp_ns = 0;
+        }
+    }
+    
+    // Validate required fields
+    if (source_file.empty() || message.empty()) {
+        handle_parse_error("Missing required fields (source_file or message) in: " + raw_message.substr(0, 50));
+        return false;
+    }
+    
+    // Create immutable LogEntry
+    LogEntry entry = LogEntry::CreateFromRaw(
+        timestamp_ns,
+        raw_log_level,
+        source_file,
+        service_name,
+        hostname,
+        message);
+    
+    if (!entry.IsValid()) {
+        handle_parse_error("Invalid LogEntry created from: " + raw_message.substr(0, 50));
+        return false;
+    }
+    
+    // Enrich the entry (hostname resolution, service tagging)
+    enrich_entry(entry);
     
     // Write to InMemoryIndex
-    // We need a proper LogEntry — this is a simplified example
-    // In production, parse the JSON fields: timestamp, level, source_file, service_name, hostname, message, raw_level
+    index_.Insert(entry);
     
-    std::cerr << "[stream_processor] Processing message (JSON parsing not fully implemented): "
-              << raw_message.substr(0, 50) << "..." << std::endl;
-    
-    // For now, just return true to indicate the message was "processed"
-    // Real implementation would parse JSON and call index_.write(entry)
     return true;
 }
 
@@ -100,3 +144,5 @@ void StreamProcessor::handle_parse_error(const std::string& error) {
     std::cerr << "[stream_processor] Parse error: " << error << std::endl;
     // Log and skip — never crash
 }
+
+}  // namespace log_analyzer

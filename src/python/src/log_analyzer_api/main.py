@@ -12,9 +12,13 @@ app = FastAPI(
 )
 
 # Add CORS middleware for frontend access
+# Configure allowed origins - default to restrictive list, override via ENV
+import os
+cors_origins = os.getenv("CORS_ORIGINS", "").split(",") if os.getenv("CORS_ORIGINS") else ["http://localhost:5173", "http://localhost:3000"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

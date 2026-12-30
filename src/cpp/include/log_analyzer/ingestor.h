@@ -5,6 +5,8 @@
 #include <log_analyzer/LogLevel.h>
 #include <log_analyzer/parser/format.h>
 
+#include <kafka/kafka_producer.h>
+
 #include <string>
 #include <string_view>
 #include <vector>
@@ -12,10 +14,12 @@
 
 namespace log_analyzer {
 
-/// C++ Ingestor — reads raw log files, normalizes into LogEntry
+/// C++ Ingestor — reads raw log files, normalizes into LogEntry, publishes to Kafka
 class Ingestor {
 public:
-    explicit Ingestor();
+    /// Construct with reference to Kafka producer (already initialized by bindings)
+    explicit Ingestor(::KafkaProducer& producer);
+
     Ingestor(Ingestor&& other) noexcept = default;
     Ingestor(const Ingestor&) = delete;
     Ingestor& operator=(const Ingestor&) = delete;
@@ -27,20 +31,30 @@ public:
         size_t errors = 0;
     };
 
+    /// Public ingestion entry point
+    /// @param logPath Path to syslog-format log file
+    /// @param kafkaTopic Kafka topic to publish to (default: "raw_logs_topic")
     Result ingestFile(const std::string& logPath,
                       const std::string& kafkaTopic = "raw_logs_topic");
 
-public:
+private:
+    ::KafkaProducer& producer_;
+
+    /// Parse a single raw line into an optional LogEntry
+    /// @param rawLine The raw line text
+    /// @return optional LogEntry if parsing succeeded, nullopt otherwise
     std::optional<LogEntry> tryParseLine(std::string_view rawLine);
-    LogEntry normalizeLogEntry(
-        LogFormat format,
-        std::string_view rawLevel,
-        std::string_view source_file,
-        std::string_view service_name,
-        std::string_view hostname,
-        uint64_t timestamp_ns,
-        std::string_view message
-    );
+
+    /// Publish a LogEntry to Kafka as a JSON-serialized message
+    /// @param entry The entry to publish
+    /// @param topic Kafka topic name
+    /// @return true if produce succeeded
+    bool publishEntry(const LogEntry& entry, const std::string& topic);
+
+    /// Accumulate per-file statistics and log errors (non-throwing)
+    /// @param line The raw line that failed
+    /// @param errorDescr Human-readable error description
+    void logError(std::string_view line, std::string_view errorDescr);
 };
 
 } // namespace log_analyzer

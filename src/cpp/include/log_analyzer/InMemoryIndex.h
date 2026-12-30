@@ -30,6 +30,9 @@ public:
     [[nodiscard]] uint64_t GetOldestTimestampNs() const noexcept;
     [[nodiscard]] uint64_t GetNewestTimestampNs() const noexcept;
 
+    // Reload index from a vector of entries (clears and re-inserts)
+    void ReloadIndex(const std::vector<LogEntry>& entries);
+
 private:
     // Primary storage — time-ordered contiguous vector
     std::vector<LogEntry> m_entries;
