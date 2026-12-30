@@ -39,6 +39,19 @@ target_link_libraries(log_analyzer_core PRIVATE ${LIBRDKAFKA_LIBRARY} ${LIBRDKAF
 # pybind11 bindings module for Python integration
 find_package(pybind11 REQUIRED)
 
+# Python extension suffix so the bindings module is importable as
+# `log_analyzer_bindings` (e.g. log_analyzer_bindings.cpython-315-darwin.so).
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} -c
+            "import sysconfig; print(sysconfig.get_config_var('EXT_SUFFIX') or '.so')"
+    OUTPUT_VARIABLE LOG_ANALYZER_PY_EXT_SUFFIX
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+)
+if(NOT LOG_ANALYZER_PY_EXT_SUFFIX)
+    set(LOG_ANALYZER_PY_EXT_SUFFIX ".so")
+endif()
+
 add_library(log_analyzer_bindings SHARED
     src/bindings/bindings.cpp
 )
@@ -50,6 +63,8 @@ target_include_directories(log_analyzer_bindings PRIVATE
 set_target_properties(log_analyzer_bindings PROPERTIES
     PYBIND11_MODULE log_analyzer_bindings
     CXX_STANDARD 17
+    PREFIX ""
+    SUFFIX "${LOG_ANALYZER_PY_EXT_SUFFIX}"
 )
 target_link_libraries(log_analyzer_bindings PRIVATE log_analyzer_core pybind11::pybind11 ${LIBRDKAFKA_LIBRARY} ${LIBRDKAFKA_CPP_LIBRARY})
 

@@ -212,4 +212,12 @@ void InMemoryIndex::RebuildSecondaryIndexes() {
     }
 }
 
+// Reload index from a vector of entries (clears and re-inserts)
+void InMemoryIndex::ReloadIndex(const std::vector<LogEntry>& entries) {
+    std::unique_lock<std::shared_mutex> write_lock(m_mutex);
+
+    m_entries = entries;
+    RebuildSecondaryIndexes();
+}
+
 }  // namespace log_analyzer
